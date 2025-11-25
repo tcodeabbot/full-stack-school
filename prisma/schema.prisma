@@ -7,155 +7,182 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model Admin {
+model SuperAdmin {
   id       String @id
   username String @unique
+  name     String
+  surname  String
+  email    String? @unique
+  phone    String? @unique
 }
 
-model Student {
-  id          String       @id
-  username    String       @unique
-  name        String
-  surname     String
-  email       String?      @unique
-  phone       String?      @unique
-  address     String
-  img         String?
-  bloodType   String
-  sex         UserSex
-  createdAt   DateTime     @default(now())
-  parentId    String
-  parent      Parent       @relation(fields: [parentId], references: [id])
-  classId     Int
-  class       Class        @relation(fields: [classId], references: [id])
-  gradeId     Int
-  grade       Grade        @relation(fields: [gradeId], references: [id])
-  attendances Attendance[]
-  results     Result[]
-  birthday    DateTime
+model Doctor {
+  id               String            @id
+  username         String            @unique
+  name             String
+  surname          String
+  email            String?           @unique
+  phone            String?           @unique
+  address          String
+  img              String?
+  sex              UserSex
+  createdAt        DateTime          @default(now())
+  birthday         DateTime
+  specialization   String            // Medical specialization (Cardiology, Pediatrics, etc.)
+  licenseNumber    String            @unique
+  departments      Department[]
+  appointments     Appointment[]
+  encounters       Encounter[]
+  doctorSessions   DoctorSession[]
 }
 
-model Teacher {
-  id        String    @id
-  username  String    @unique
+model Receptionist {
+  id        String   @id
+  username  String   @unique
   name      String
   surname   String
-  email     String?   @unique
-  phone     String?   @unique
+  email     String?  @unique
+  phone     String?  @unique
   address   String
   img       String?
-  bloodType String
   sex       UserSex
-  createdAt DateTime  @default(now())
-  subjects  Subject[]
-  lessons   Lesson[]
-  classes   Class[]
+  createdAt DateTime @default(now())
   birthday  DateTime
 }
 
-model Parent {
-  id        String    @id
-  username  String    @unique
-  name      String
-  surname   String
-  email     String?   @unique
-  phone     String    @unique
-  address   String
-  createdAt DateTime  @default(now())
-  students  Student[]
+model Patient {
+  id               String        @id
+  username         String        @unique
+  name             String
+  surname          String
+  email            String?       @unique
+  phone            String?       @unique
+  address          String
+  img              String?
+  bloodType        String
+  sex              UserSex
+  createdAt        DateTime      @default(now())
+  birthday         DateTime
+  emergencyContact String        // Emergency contact person
+  emergencyPhone   String        // Emergency contact phone
+  appointments     Appointment[]
+  encounters       Encounter[]
+  billings         Billing[]
 }
 
-model Grade {
-  id    Int @id @default(autoincrement())
-  level Int @unique
-
-  students Student[]
-  classess Class[]
+model Department {
+  id          Int             @id @default(autoincrement())
+  name        String          @unique  // Cardiology, Pediatrics, Surgery, etc.
+  description String?
+  doctors     Doctor[]
+  services    Service[]
 }
 
-model Class {
-  id       Int    @id @default(autoincrement())
-  name     String @unique
-  capacity Int
-
-  supervisorId  String?
-  supervisor    Teacher?       @relation(fields: [supervisorId], references: [id])
-  lessons       Lesson[]
-  students      Student[]
-  gradeId       Int
-  grade         Grade          @relation(fields: [gradeId], references: [id])
-  events        Event[]
-  announcements Announcement[]
+model Service {
+  id           Int       @id @default(autoincrement())
+  name         String    @unique  // Consultation, X-Ray, Blood Test, etc.
+  description  String?
+  price        Float
+  duration     Int       // Duration in minutes
+  departmentId Int?
+  department   Department? @relation(fields: [departmentId], references: [id])
+  billings     Billing[]
 }
 
-model Subject {
-  id       Int       @id @default(autoincrement())
-  name     String    @unique
-  teachers Teacher[]
-  lessons  Lesson[]
-}
-
-model Lesson {
+model DoctorSession {
   id        Int      @id @default(autoincrement())
-  name      String
   day       Day
   startTime DateTime
   endTime   DateTime
-
-  subjectId   Int
-  subject     Subject      @relation(fields: [subjectId], references: [id])
-  classId     Int
-  class       Class        @relation(fields: [classId], references: [id])
-  teacherId   String
-  teacher     Teacher      @relation(fields: [teacherId], references: [id])
-  exams       Exam[]
-  assignments Assignment[]
-  attendances Attendance[]
+  doctorId  String
+  doctor    Doctor   @relation(fields: [doctorId], references: [id])
 }
 
-model Exam {
-  id        Int      @id @default(autoincrement())
-  title     String
-  startTime DateTime
-  endTime   DateTime
+model Appointment {
+  id          Int               @id @default(autoincrement())
+  appointmentDate DateTime
+  startTime   DateTime
+  endTime     DateTime
+  status      AppointmentStatus @default(SCHEDULED)
+  reason      String            // Reason for visit
+  notes       String?           // Additional notes
+  createdAt   DateTime          @default(now())
 
-  lessonId Int
-  lesson   Lesson   @relation(fields: [lessonId], references: [id])
-  results  Result[]
+  patientId   String
+  patient     Patient           @relation(fields: [patientId], references: [id])
+  doctorId    String
+  doctor      Doctor            @relation(fields: [doctorId], references: [id])
+  encounter   Encounter?
 }
 
-model Assignment {
-  id        Int      @id @default(autoincrement())
-  title     String
-  startDate DateTime
-  dueDate   DateTime
+model Encounter {
+  id              Int      @id @default(autoincrement())
+  encounterDate   DateTime
+  chiefComplaint  String   // Main reason for visit
+  diagnosis       String   // Doctor's diagnosis
+  prescription    String?  // Prescribed medications
+  notes           String?  // Additional notes
+  vitalSigns      String?  // JSON string of vital signs (BP, temp, pulse, etc.)
+  createdAt       DateTime @default(now())
 
-  lessonId Int
-  lesson   Lesson   @relation(fields: [lessonId], references: [id])
-  results  Result[]
+  appointmentId   Int      @unique
+  appointment     Appointment @relation(fields: [appointmentId], references: [id])
+  patientId       String
+  patient         Patient  @relation(fields: [patientId], references: [id])
+  doctorId        String
+  doctor          Doctor   @relation(fields: [doctorId], references: [id])
+  billing         Billing?
 }
 
-model Result {
-  id    Int @id @default(autoincrement())
-  score Int
+model Billing {
+  id              Int           @id @default(autoincrement())
+  billNumber      String        @unique
+  totalAmount     Float
+  discountAmount  Float         @default(0)
+  taxAmount       Float         @default(0)
+  finalAmount     Float
+  status          BillingStatus @default(PENDING)
+  createdAt       DateTime      @default(now())
 
-  examId       Int?
-  exam         Exam?       @relation(fields: [examId], references: [id])
-  assignmentId Int?
-  assignment   Assignment? @relation(fields: [assignmentId], references: [id])
-  studentId    String
-  student      Student     @relation(fields: [studentId], references: [id])
+  patientId       String
+  patient         Patient       @relation(fields: [patientId], references: [id])
+  encounterId     Int?          @unique
+  encounter       Encounter?    @relation(fields: [encounterId], references: [id])
+  services        Service[]
+  payments        Payment[]
+  invoices        Invoice[]
 }
 
-model Attendance {
-  id      Int      @id @default(autoincrement())
-  date    DateTime
-  present Boolean
+model Invoice {
+  id          Int      @id @default(autoincrement())
+  invoiceNumber String @unique
+  invoiceDate DateTime
+  dueDate     DateTime
+  amount      Float
+  status      InvoiceStatus @default(UNPAID)
 
-  studentId String
-  student   Student @relation(fields: [studentId], references: [id])
-  lessonId  Int
-  lesson    Lesson  @relation(fields: [lessonId], references: [id])
+  billingId   Int
+  billing     Billing  @relation(fields: [billingId], references: [id])
+}
+
+model Payment {
+  id            Int           @id @default(autoincrement())
+  paymentDate   DateTime
+  amount        Float
+  paymentMethod PaymentMethod
+  transactionId String?       @unique
+  notes         String?
+
+  billingId     Int
+  billing       Billing       @relation(fields: [billingId], references: [id])
+}
+
+model Tax {
+  id          Int     @id @default(autoincrement())
+  name        String  @unique  // GST, VAT, etc.
+  percentage  Float
+  description String?
+  isActive    Boolean @default(true)
 }
 
 model Event {
@@ -164,9 +191,8 @@ model Event {
   description String
   startTime   DateTime
   endTime     DateTime
-
-  classId Int?
-  class   Class? @relation(fields: [classId], references: [id])
+  location    String?
+  createdAt   DateTime @default(now())
 }
 
 model Announcement {
@@ -174,9 +200,8 @@ model Announcement {
   title       String
   description String
   date        DateTime
-
-  classId Int?
-  class   Class? @relation(fields: [classId], references: [id])
+  priority    AnnouncementPriority @default(NORMAL)
+  createdAt   DateTime @default(now())
 }
 
 enum UserSex {
@@ -190,4 +215,44 @@ enum Day {
   WEDNESDAY
   THURSDAY
   FRIDAY
+  SATURDAY
+  SUNDAY
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum BillingStatus {
+  PENDING
+  PARTIAL
+  PAID
+  CANCELLED
+}
+
+enum InvoiceStatus {
+  UNPAID
+  PAID
+  OVERDUE
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CASH
+  CREDIT_CARD
+  DEBIT_CARD
+  INSURANCE
+  ONLINE
+}
+
+enum AnnouncementPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
 }
